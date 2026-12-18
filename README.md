@@ -117,8 +117,7 @@ If running the example, you can check your result against the [example output](e
 
 To get help, you can run `?py_allotax.allotaxonograph` in a notebook cell to see argument descriptions.
 
-> [!NOTE]
-> `generate_svg` (the pre-2.0 name) still works as a deprecated alias for `allotaxonograph`.
+> [!NOTE] `generate_svg` (the pre-2.0 name) still works as a deprecated alias for `allotaxonograph`.
 
 
 ## Developer Notes
@@ -134,7 +133,7 @@ to install all python dependencies.
 
 ### Testing
 
-To test the package without building and installing it, you'll install nvm dependencies like normal, and manually install the node modules for this type of testing:
+To test the package without building and installing it, you'll install nvm dependencies like normal, and manually install the node modules:
 ```
 nvm install --lts
 cd src/py_allotax
@@ -223,14 +222,14 @@ I work in a high performance computing (HPC) environment (e.g., UVM's VACC) and 
 
     1. In your own script or python notebook, set this variable (replace with the location your copied the chromium location to within your py_allotax env)
         ```
-        os.environ["PUPPETEER_EXECUTABLE_PATH"] = "~/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome/linux-138.0.7204.49/chrome-linux64/chrome”
+        os.environ["PUPPETEER_EXECUTABLE_PATH"] = "~/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome/linux-138.0.7204.49/chrome-linux64/chrome"
         ```
 
     </details>
 
 
 I use Google colab or online-based coding environments only.
-- Currently, this tool's dependencies may be difficult to install in an online environment. We recommend using Python virtual environments or Anaconda to create and manage Python environments locally. See below some shell instructions to get started with a Python virtual environment.
+- Currently, this tool's dependencies may be difficult to install in an online environment. We recommend using Python virtual environments or Anaconda to create and manage Python environments locally. See below for shell instructions to get started:
 
     <details>
     <summary>Click for Python virtual environment instructions</summary>
@@ -289,6 +288,6 @@ Users accessing these tools is our primary goal, so feel free to contact us by s
 ## Resources
 
 - [Allotaxonometer-ui main package](https://github.com/Vermont-Complex-Systems/allotaxonometer-ui).
-- [Allotaxonometer web app](https://complex-stories.uvm.edu/allotaxonometry) which replaces the [old webpage](https://allotax.vercel.app/).
+- [Allotaxonometer web app](https://complex-stories.uvm.edu/allotaxonometry).
 - The work and paper leading to these tools is [here](https://doi.org/10.1140/epjds/s13688-023-00400-x) with another paper describing the [allotaxonometer ecosystem of tools](https://arxiv.org/abs/2506.21808).
 
