@@ -1,9 +1,9 @@
 """Tests to ensure proper development of py-allotax."""
 
 import os
+from pathlib import Path
 
 import pytest
-
 from py_allotax import allotaxonograph
 
 DATA_1 = os.path.join("example_data", "boys_1895.json")
@@ -27,6 +27,16 @@ def test_generation_format_from_extension(suffix, tmp_path):
     if suffix == ".svg":
         content = out.read_text()
         assert content.lstrip().startswith("<svg")
+
+    # save to double check rendering
+    allotaxonograph(
+        DATA_1,
+        DATA_2,
+        "0.17",
+        "Baby boy names 1895",
+        "Baby boy names 1968",
+        output_file="tests/test_pdf.pdf"
+    )
 
 
 def test_generation_explicit_format(tmp_path):
