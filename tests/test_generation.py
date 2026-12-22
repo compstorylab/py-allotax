@@ -89,3 +89,57 @@ def test_generate_svg_deprecated_alias(tmp_path):
     with pytest.warns(DeprecationWarning, match="allotaxonograph"):
         generate_svg(DATA_1, DATA_2, str(out), "0.17", "A", "B", "html")
     assert out.exists()
+
+
+def test_generate_svg_legacy_module_import():
+    import py_allotax
+    from py_allotax.generate_svg import generate_svg
+
+    assert callable(generate_svg)
+    assert py_allotax.generate_svg is generate_svg
+
+
+def test_cli_format_from_extension(tmp_path, monkeypatch):
+    from py_allotax.allotaxonograph import main
+
+    out = tmp_path / "cli.svg"
+    monkeypatch.setattr(
+        "sys.argv", ["py-allotax", DATA_1, DATA_2, str(out), "0.17", "A", "B"]
+    )
+    main()
+    assert out.read_text().lstrip().startswith("<svg")
+
+
+def test_interactive_escapes_script_tags():
+    word = "</script><b>"
+    fig = allotaxonograph(
+        {"types": [word, "b"], "counts": [3, 1]},
+        {"types": ["a", "b"], "counts": [1, 3]},
+        0.17,
+    )
+    page = fig.interactive()._page()
+    assert word not in page
+    assert "\\u003c/script>" in page
+
+
+def test_interrupted_npm_install_is_retried(tmp_path, monkeypatch):
+    import subprocess
+
+    from py_allotax.allotaxonograph import _ensure_node_modules
+
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    modules = tmp_path / "node_modules"
+    modules.mkdir()
+    _ensure_node_modules(str(tmp_path))
+    assert calls == [["npm", "install"]]
+
+    (modules / ".package-lock.json").write_text("{}")
+    _ensure_node_modules(str(tmp_path))
+    assert len(calls) == 1

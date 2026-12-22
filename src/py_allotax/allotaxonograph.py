@@ -72,8 +72,11 @@ def _ensure_node_modules(js_dir: str) -> None:
 
     The wheel ships only package.json + render.js; `npm install` runs once
     here (which also lets puppeteer download its Chrome properly).
+
+    npm writes node_modules/.package-lock.json only once an install finishes,
+    so checking for it lets an interrupted install be retried.
     """
-    if os.path.isdir(os.path.join(js_dir, "node_modules")):
+    if os.path.isfile(os.path.join(js_dir, "node_modules", ".package-lock.json")):
         return
     print(
         "First render: installing JS dependencies with npm "
@@ -174,6 +177,8 @@ class _InteractiveView:
 
     def _page(self) -> str:
         ui_version, svelte_version = _js_versions()
+        # Escape "<" so data containing "</script>" cannot end the script tag.
+        props_json = json.dumps(self.plot_data).replace("<", "\\u003c")
         return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://esm.sh/allotaxonometer-ui@{ui_version}/dist/style.css">
@@ -182,7 +187,7 @@ class _InteractiveView:
 <script type="module">
   import {{ Dashboard }} from 'https://esm.sh/allotaxonometer-ui@{ui_version}?deps=svelte@{svelte_version}';
   import {{ mount }} from 'https://esm.sh/svelte@{svelte_version}';
-  const props = {json.dumps(self.plot_data)};
+  const props = {props_json};
   if (props.alpha === 'Infinity') props.alpha = Infinity;
   mount(Dashboard, {{ target: document.getElementById('app'), props }});
 </script>
@@ -344,9 +349,9 @@ def main() -> None:
     parser.add_argument(
         "--desired_format",
         type=str,
-        default="pdf",
+        default=None,
         choices=list(FORMATS),
-        help="Desired output format (default: pdf).",
+        help="Output format (default: from the output file extension, else pdf).",
     )
 
     args = parser.parse_args()
