@@ -4,7 +4,7 @@ venv
 *convert/
 __pycache__/
 *.ipynb_checkpoints/
-.pdm-python
+.venv
 dist/*
 .vscode
 tests/test.html
@@ -20,6 +20,5 @@ boys_2018.json
 example_charts/boys_*
 example_charts/reuse_test.*
 example_charts/svg_only_test.svg
-uv.lock
 example_charts/*interactive*
 tests/test_pdf.*

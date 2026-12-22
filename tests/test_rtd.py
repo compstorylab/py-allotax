@@ -39,9 +39,9 @@ def test_rtd_matches_js_baseline():
 
 
 def test_rtd_accepts_dataframes_and_records():
-    with open(DATA_1) as f:
+    with open(DATA_1, encoding="utf-8") as f:
         records1 = json.load(f)
-    with open(DATA_2) as f:
+    with open(DATA_2, encoding="utf-8") as f:
         records2 = json.load(f)
 
     df1, df2 = pd.DataFrame(records1), pd.DataFrame(records2)
@@ -93,3 +93,9 @@ def test_as_system_accepts(data):
 def test_as_system_rejects(data):
     with pytest.raises(ValueError):
         as_system(data)
+
+
+def test_as_system_reads_json_as_utf8(tmp_path):
+    path = tmp_path / "names.json"
+    path.write_bytes('[{"types": "José", "counts": 1}]'.encode("utf-8"))
+    assert as_system(path)["types"] == ["José"]

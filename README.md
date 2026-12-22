@@ -111,39 +111,22 @@ To get help, you can run `?py_allotax.allotaxonograph` in a notebook cell to see
 
 
 ## Developer Notes
-### Dependency Manager
-[pdm](https://pdm-project.org/latest/#installation) is required for the build and testing.
-
-### Setup
-Once `pdm` is installed, run:
-```
-pdm sync
-```
-to install all python dependencies.
-
-### Testing
-
-```
-pdm add -e . -dG dev
-pdm run test # benchmarks excluded
-```
-These commands will add the package in editable mode as a development dependency then execute the tests written in the `tests` dir.
-
-### Benchmarking
-
-To benchmark the package:
-```
-pdm run benchmark
-```
-These commands will add the package in editable mode as a development dependency then execute the tests written in the `tests` dir.
-
-### Package Build
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from the repo folder:
 
 ```bash
-pdm build
+uv run pytest               # run the tests (sets up the environment the first time)
+uv run pytest -m benchmark  # run the benchmarks
+uv build                    # build the package into dist/
 ```
 
-You should see a `.whl` file in the `dist` directory.
+To keep a history of benchmark results:
+
+```bash
+uv run pytest -m benchmark --benchmark-json=.benchmarks/latest.json
+uv run python scripts/save_benchmark_summary.py
+```
+
+The tests also run on GitHub for every push and once a month, on Linux, macOS and Windows.
 
 ### Updating the chart code
 The chart is drawn by [allotaxonometer-ui](https://github.com/Vermont-Complex-Systems/allotaxonometer-ui), bundled into `src/py_allotax/dashboard.bundle.js`. Do not edit that file by hand. To use a new version of `allotaxonometer-ui`, change it in `js/package.json`, then rebuild (this is the only step that needs `node`):
@@ -169,7 +152,13 @@ Will any data format work?
 - Each system needs `types` and `counts`. You can pass a `.json` file (list of records), a pandas DataFrame, a list of records, or a columnar dict — no file conversion needed (e.g., `pd.read_csv(...)` output works directly).
 
 Can I use it on a high performance computing (HPC) cluster or Google Colab?
-- `pip install py-allotax` should be all you need. Please open an issue if it is not.
+- Yes, `pip install py-allotax` should be all you need. In a Colab notebook:
+    ```python
+    !pip install py-allotax
+
+    from py_allotax import allotaxonograph
+    allotaxonograph(df1, df2, "0.17", "System 1", "System 2")
+    ```
 
 
 Where do I find the output?

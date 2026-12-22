@@ -105,7 +105,7 @@ class _InteractiveView:
 
     def save_html(self, path: str) -> None:
         """Write the interactive page to a standalone HTML file."""
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(self._page())
         print(f"Interactive HTML saved to {path}")
 

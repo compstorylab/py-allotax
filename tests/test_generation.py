@@ -28,7 +28,7 @@ def test_generation_format_from_extension(suffix, tmp_path):
     assert out.stat().st_size > 0
 
     if suffix == ".svg":
-        content = out.read_text()
+        content = out.read_text(encoding="utf-8")
         assert content.lstrip().startswith("<svg")
 
     if suffix == ".pdf":
@@ -42,7 +42,7 @@ def test_generation_explicit_format(tmp_path):
         DATA_1, DATA_2, "0.17", output_file=str(out), desired_format="html"
     )
     assert out.exists()
-    assert "allotaxonometer-dashboard" in out.read_text()
+    assert "allotaxonometer-dashboard" in out.read_text(encoding="utf-8")
 
 
 def test_inline_figure(tmp_path):
@@ -61,7 +61,7 @@ def test_inline_figure(tmp_path):
 
     html_out = tmp_path / "interactive.html"
     view.save_html(str(html_out))
-    assert "mount(Dashboard" in html_out.read_text()
+    assert "mount(Dashboard" in html_out.read_text(encoding="utf-8")
 
     out = tmp_path / "inline.svg"
     obj.save(str(out))
@@ -104,7 +104,7 @@ def test_cli_format_from_extension(tmp_path, monkeypatch):
         "sys.argv", ["py-allotax", DATA_1, DATA_2, str(out), "0.17", "A", "B"]
     )
     main()
-    assert out.read_text().lstrip().startswith("<svg")
+    assert out.read_text(encoding="utf-8").lstrip().startswith("<svg")
 
 
 def test_interactive_escapes_script_tags():

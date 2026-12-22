@@ -20,7 +20,7 @@ def as_system(data) -> dict:
     """
     if isinstance(data, (str, os.PathLike)):
         try:
-            with open(data, "r") as f:
+            with open(data, encoding="utf-8") as f:
                 data = json.load(f)
         except json.JSONDecodeError:
             raise ValueError(
