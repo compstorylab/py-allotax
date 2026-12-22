@@ -152,13 +152,7 @@ Will any data format work?
 - Each system needs `types` and `counts`. You can pass a `.json` file (list of records), a pandas DataFrame, a list of records, or a columnar dict — no file conversion needed (e.g., `pd.read_csv(...)` output works directly).
 
 Can I use it on a high performance computing (HPC) cluster or Google Colab?
-- Yes, `pip install py-allotax` should be all you need. In a Colab notebook:
-    ```python
-    !pip install py-allotax
-
-    from py_allotax import allotaxonograph
-    allotaxonograph(df1, df2, "0.17", "System 1", "System 2")
-    ```
+- Yes, `pip install py-allotax` should be all you need. For Colab, [open the example notebook](https://colab.research.google.com/github/compstorylab/py-allotax/blob/master/colab_example.ipynb) and run its cells.
 
 
 Where do I find the output?
