@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild dashboard.js --bundle --minify --format=iife --conditions=node --alias:node:async_hooks=./async_hooks_stub.js --outfile=../src/py_allotax/dashboard.bundle.js"
+  },
+  "dependencies": {
+    "allotaxonometer-ui": "0.2.2",
+    "svelte": "5.55.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

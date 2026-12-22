@@ -2,10 +2,13 @@
 
 import os
 import shutil
+from xml.etree import ElementTree
 
 import pytest
 from py_allotax import allotaxonograph
+from py_allotax.render import DASHBOARD_FONTS, to_svg
 
+FORMATS = ("pdf", "svg", "html")
 DATA_1 = os.path.join("example_data", "boys_1895.json")
 DATA_2 = os.path.join("example_data", "boys_1968.json")
 
@@ -30,8 +33,7 @@ def test_generation_format_from_extension(suffix, tmp_path):
 
     if suffix == ".pdf":
         # keep a copy to double check rendering by eye
-        for ext in (".pdf", ".html"):
-            shutil.copy(out.with_suffix(ext), f"tests/test_pdf{ext}")
+        shutil.copy(out, "tests/test_pdf.pdf")
 
 
 def test_generation_explicit_format(tmp_path):
@@ -117,24 +119,29 @@ def test_interactive_escapes_script_tags():
     assert "\\u003c/script>" in page
 
 
-def test_interrupted_npm_install_is_retried(tmp_path, monkeypatch):
-    import subprocess
+def test_infinity_alpha_label():
+    svg = allotaxonograph(DATA_1, DATA_2, "Infinity", "A", "B")._repr_svg_()
+    assert "α = ∞" in svg
 
-    from py_allotax.allotaxonograph import _ensure_node_modules
 
-    calls = []
+def test_svg_is_valid_xml_with_special_characters():
+    words = ["<b>&amp;", "\"quoted\"", "日本語", "it's"]
+    fig = allotaxonograph(
+        {"types": words, "counts": [4, 3, 2, 1]},
+        {"types": words, "counts": [1, 2, 3, 4]},
+        0.17, "R&D <1968>", "日本",
+    )
+    ElementTree.fromstring(fig._repr_svg_())
 
-    def fake_run(command, **kwargs):
-        calls.append(command)
-        return subprocess.CompletedProcess(command, 0, "", "")
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+def test_all_labels_use_the_fonts_replaced_in_the_pdf():
+    """to_pdf swaps DASHBOARD_FONTS by exact text; catch any label it would miss."""
+    fig = allotaxonograph(DATA_1, DATA_2, "0.17")
+    assert "Garamond" not in to_svg(fig.plot_data).replace(DASHBOARD_FONTS, "")
 
-    modules = tmp_path / "node_modules"
-    modules.mkdir()
-    _ensure_node_modules(str(tmp_path))
-    assert calls == [["npm", "install"]]
 
-    (modules / ".package-lock.json").write_text("{}")
-    _ensure_node_modules(str(tmp_path))
-    assert len(calls) == 1
+def test_rendering_needs_no_external_programs(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    fig = allotaxonograph(DATA_1, DATA_2, "0.17", "1895", "1968")
+    for extension in FORMATS:
+        fig.save(str(tmp_path / f"chart.{extension}"))

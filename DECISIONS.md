@@ -1,5 +1,19 @@
 # Package decisions
 
+## Decision (December 2026): no node, no browser
+
+Rendering used to start `node` and a headless Chrome, which made installation
+hard, above all on HPC clusters. The browser was only needed to lay out four SVG
+panels and a few labels, so we now do that in Python (`render.py`):
+
+1. The Svelte `Dashboard` is bundled into one JS file that ships in the package.
+2. Python runs it with the JS engine from [mini-racer](https://pypi.org/project/mini-racer/).
+3. Python places the panels in one SVG; [typst](https://pypi.org/project/typst/) converts it to PDF.
+
+The trade-off: panel positions live in `render.py`, so a layout change in
+`allotaxonometer-ui` may need a matching change there, and the bundle must be
+rebuilt to pick up a new version (see the README).
+
 ## Decision (July 2026): computation extracted to the Rust core
 
 Computation moved from the JS `allotaxonometer-ui` functions to the

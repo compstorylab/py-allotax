@@ -10,7 +10,7 @@
 
 The `py-allotax` implements a python interface to the `allotaxonometer-ui` library. This tool provides a way for users to input data and arguments and receive back a saved plot! The tool is designed to be used in a command line or in a python notebook in a few lines of code (see usage instructions at the bottom).
 
-All computation (rank-turbulence divergence, diamond counts, wordshift, balance) runs in-process through [allotax](https://pypi.org/project/allotax/), the Rust core shared with the allotaxonometer web app. JavaScript (`node` + `puppeteer`) is only needed to render the plot (`pdf`, `svg`, or `html`); RTD-only usage (calling `allotax.rank_turbulence_divergence` directly, see below) requires no JavaScript at all.
+Everything runs inside Python: the computation uses [allotax](https://pypi.org/project/allotax/), the Rust core shared with the allotaxonometer web app, and the chart code from the web app is bundled with the package. There is no need to install `node`, `npm` or a browser.
 
 
 <div style="clear: both;"></div>
@@ -32,13 +32,6 @@ From a local (your computer) coding environment:
 
 1. Requires `python3.11` or greater.
 
-1. If JavaScript tool installs are needed (never used or installed `npm`, `nvm`, `node`):
-    1. [Install `nvm`](https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating). `nvm` is a node version manager that streamlines installing the other 2.
-    - Otherwise (not recommended): [steps to individually install `node` and `npm`](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm).
-1. Once you have `nvm`, install the latest of both `node` and `npm` with:
-    ```bash
-    nvm install --lts
-    ```
 1. Activate your desired python environment.
 
 1. Install package:
@@ -46,9 +39,6 @@ From a local (your computer) coding environment:
     pip3 install py-allotax
     ```
 
-
-> Note:
-> We use `puppeteer.js` under the hood. On your first plot render, the package runs `npm install` once (which also downloads a compatible headless Chrome, about 180 MB) — this can take a few minutes. RTD-only usage (calling `allotax` directly) never needs this step.
 
 ## Usage instructions
 
@@ -65,7 +55,7 @@ allotaxonograph(
 )
 ```
 
-The output format follows the file extension: `.pdf` (also saves the intermediate HTML alongside), `.svg` (standalone vector file, same as the web app's "Download SVG"), or `.html` (pass `desired_format` to override). In a Jupyter notebook, omit `output_file` and the chart renders inline in the cell output as a static SVG (works in every frontend, including VS Code):
+The output format follows the file extension: `.pdf` (one page, sized to the chart), `.svg` (standalone vector file, editable in Illustrator or Inkscape), or `.html` (pass `desired_format` to override). In a Jupyter notebook, omit `output_file` and the chart renders inline in the cell output as a static SVG (works in every frontend, including VS Code):
 
 ```python
 fig = allotaxonograph(df1, df2, "0.17", "System 1", "System 2")  # displays inline
@@ -95,7 +85,7 @@ fig.save("test.svg")
 fig.plot_data  # the raw pieces (diamond_counts, wordshift, balance, ...) for custom plotting
 ```
 
-For RTD data without a plot (no `node`/chromium needed — ideal for HPC), call the [allotax](https://pypi.org/project/allotax/) bindings directly — they accept anything with `types` and `counts` columns/keys, so DataFrames work as-is:
+For RTD data without a plot , call the [allotax](https://pypi.org/project/allotax/) bindings directly — they accept anything with `types` and `counts` columns/keys, so DataFrames work as-is:
 
 ```python
 import allotax
@@ -133,14 +123,6 @@ to install all python dependencies.
 
 ### Testing
 
-To test the package without building and installing it, you'll install nvm dependencies like normal, and manually install the node modules:
-```
-nvm install --lts
-cd src/py_allotax
-npm install # installs node modules
-cd ../..
-```
-Then run:
 ```
 pdm add -e . -dG dev
 pdm run test # benchmarks excluded
@@ -161,7 +143,16 @@ These commands will add the package in editable mode as a development dependency
 pdm build
 ```
 
-You should see a `.whl` file in the `dist` directory. The wheel is pure Python — JS dependencies are not bundled; they install on the user's machine on first render.
+You should see a `.whl` file in the `dist` directory.
+
+### Updating the chart code
+The chart is drawn by [allotaxonometer-ui](https://github.com/Vermont-Complex-Systems/allotaxonometer-ui), bundled into `src/py_allotax/dashboard.bundle.js`. Do not edit that file by hand. To use a new version of `allotaxonometer-ui`, change it in `js/package.json`, then rebuild (this is the only step that needs `node`):
+```bash
+cd js
+npm install
+npm run build
+```
+Then run the tests, look at `tests/test_pdf.pdf`, and commit the new bundle.
 
 ## Frequent questions or issues
 
@@ -177,78 +168,8 @@ df_subset = df[df['counts'] > 10].copy()
 Will any data format work?
 - Each system needs `types` and `counts`. You can pass a `.json` file (list of records), a pandas DataFrame, a list of records, or a columnar dict — no file conversion needed (e.g., `pd.read_csv(...)` output works directly).
 
-Terminal says there is no `nvm` after installing it.
-- Restart your terminal to activate it.
-
-Terminal says there is no `node` even after I have already run `py-allotax` methods.
-- This seems to happen when switching environments or changing branches. You can simply re-run the installs. You should already have `nvm` and be able to start from there.
-
-I work in a high performance computing (HPC) environment (e.g., UVM's VACC) and the PDF won't render.
-- In a HPC env, we discovered that a conda environment won't be able to discover your chromium location---a requirement to render the graph in a PDF or SVG. We recommend these solutions: 1) working locally instead, 2) in the HPC environment, call `allotax.rank_turbulence_divergence` directly (see usage instructions), which runs entirely in Python (no `node`, `npm`, or chromium needed) and lets you work with the data directly, 3) use the graph option to get the HTML only because you can open these in your own browser and screenshot or print if few are needed, or 4) the advanced workaround instructions below (we do not recommend as a first resort because the user will need to discover multiple paths).
-
-    <details>
-    <summary>Click for advanced workaround instructions to render PDFs in an HPC environment. Please note the default paths here are examples and will not be correct for your exact env; user will need to discover their exact paths for their env, python version, and chromium version. Get in touch if this is your only option.</summary>
-
-    - **After following the normal installation steps, use the steps below, but amend the path for your username, conda environment containing the py_allotax library, python version, and chromium distribution.**
-    1. Install this additional package in your env. This should let you do the convert data and RTD functions only **(you can stop here if PDF is unneeded)**.
-        ```
-        conda install -c conda-forge nodejs
-        ```
-    1. Get your py_allotax env location (paste it somewhere retrievable):
-        ```
-        conda info --envs | grep pyallotax
-        ```
-    1. Find your python version:
-        ```
-        python --version
-        ```
-    1. Change directories to your py_allotax env location:
-        ```
-        cd $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/
-        ```
-    1. Start by making a folder in this location:
-        ```
-        mkdir chrome
-        ```
-    1. Get the chromium executable location and copy its output (paste this path somewhere retrievable):
-        ```
-        node -e "console.log(require('puppeteer').executablePath({headless: 'shell'}))"
-        ```
-    1. Next steps need to be done carefully with your paths. This will copy the chromium files from its location into your py_allotax env location. The first path is the chromium location, and the second path is your py_allotax library location in your env:
-        1. ```scp -r $HOME/.cache/puppeteer/chrome-headless-shell $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome```
-        1. ```chmod +x $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome-headless-shell/linux-138.0.7204.49/chrome-headless-shell-linux64/chrome-headless-shell```
-
-    1. In your own script or python notebook, set this variable (replace with the location your copied the chromium location to within your py_allotax env)
-        ```
-        os.environ["PUPPETEER_EXECUTABLE_PATH"] = "~/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome-headless-shell/linux-138.0.7204.49/chrome-headless-shell-linux64/chrome-headless-shell"
-        ```
-
-    </details>
-
-
-I use Google colab or online-based coding environments only.
-- Currently, this tool's dependencies may be difficult to install in an online environment. We recommend using Python virtual environments or Anaconda to create and manage Python environments locally. See below for shell instructions to get started:
-
-    <details>
-    <summary>Click for Python virtual environment instructions</summary>
-
-    - Navigate to ('change directory' with `cd`) the folder where your coding or related work lives. These instructions will create a folder here containing your environment, `env`. Inside the folder, python’s virtual environment library, `venv`, will create files and download libraries. Each time you activate this environment, you have access to its libraries and can manage them.
-    - In your terminal, navigate to the location where your environment/folder will be stored (use `cd` to change directory/folder location):
-        ```
-        cd path-to-create-env
-        ```
-    - Generate an `env` with a name such as `allotax_env`:
-        ```
-        python3 -m venv <name_of_env>
-        ```
-    - Activate (source) the `env`; unless you automate this step, you will need to do this each time you restart your shell or change `env`.
-        - In the directory where your `env` is, enter `pwd` (print working directory) to get its full path. Copy that path and fill in below, leaving the `bin/activate` at the end:
-            ```
-            source /replace-wth-path-to/name_of_env/bin/activate
-            ```
-        - Now you can install the python packages needed or do other library management (type `pip help` for more commands).
-    - You are set up to use a coding application (IDE) or command line to run this tool. If you do not have Anaconda, we recommend VS Code (where you can work with `.ipynb` files as you might in Jupyter or Colab).
-    </details>
+Can I use it on a high performance computing (HPC) cluster or Google Colab?
+- `pip install py-allotax` should be all you need. Please open an issue if it is not.
 
 
 Where do I find the output?
@@ -279,7 +200,9 @@ Users accessing these tools is our primary goal, so feel free to contact us by s
 
 ## Repo structure notes
 - Inside `src`:
-    - `allotaxonograph.py` is the main module to generate the plots. You can run this from command line or in a notebook.
+    - `allotaxonograph.py` is the main module: it computes the data and has the functions users call.
+    - `render.py` draws the chart as HTML, SVG or PDF.
+    - `dashboard.bundle.js` is the chart code, built from the `js` folder.
 - Outside `src`: you can download `example_data` and `example_charts` and a notebook to run pre-constructed examples that use the library.
 
 

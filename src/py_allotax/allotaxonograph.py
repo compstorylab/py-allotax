@@ -1,10 +1,9 @@
 """Generate allotaxonographs through Python.
 
-Computation (RTD, diamond counts, wordshift, balance) runs in-process via the
-`allotax` Rust bindings; node/JS is only used to render the plot (Svelte SSR
-+ Puppeteer). For RTD data without a plot, call the bindings directly —
-`allotax.rank_turbulence_divergence(df1, df2, alpha)` (DataFrames work as-is;
-wrap file paths or record lists with `as_system`) — no JS needed at all.
+The math (RTD, diamond counts, wordshift, balance) is done by the `allotax`
+Rust bindings, and render.py draws the chart. For RTD data without a plot, call
+the bindings directly — `allotax.rank_turbulence_divergence(df1, df2, alpha)`
+(DataFrames work as-is; wrap file paths or record lists with `as_system`).
 
 As a test, run in terminal:
 py-allotax example_data/boys_2022.json example_data/boys_2023.json test.pdf "0.17" "Boys 2022" "Boys 2023"
@@ -19,14 +18,12 @@ import html
 import json
 import math
 import os
-import re
-import subprocess
-import tempfile
 import warnings
-from importlib import resources
+from pathlib import Path
 
 import allotax
 
+from py_allotax.render import js_versions, to_html, to_pdf, to_svg
 from py_allotax.utils import as_system
 
 # Number of wordshift entries shown on the plot.
@@ -36,7 +33,7 @@ FORMATS = ("pdf", "svg", "html")
 
 
 def _compute_plot_data(data1, data2, alpha, title1: str = "", title2: str = "") -> dict:
-    """Compute all data the plot needs, in-process (no node/JS).
+    """Compute all data the plot needs, in-process.
 
     Returns the Dashboard props dict (diamond_counts, ncells, wordshift,
     balance, normalization, alpha, maxlog10, max_count_log, title) — exposed
@@ -67,86 +64,6 @@ def _compute_plot_data(data1, data2, alpha, title1: str = "", title2: str = "") 
     }
 
 
-def _ensure_node_modules(js_dir: str) -> None:
-    """Install the JS render dependencies on first use.
-
-    The wheel ships only package.json + render.js; `npm install` runs once
-    here (which also lets puppeteer download its headless Chrome).
-
-    npm writes node_modules/.package-lock.json only once an install finishes,
-    so checking for it lets an interrupted install be retried.
-    """
-    if os.path.isfile(os.path.join(js_dir, "node_modules", ".package-lock.json")):
-        return
-    print(
-        "First render: installing JS dependencies with npm "
-        "(downloads a headless Chrome; this can take a few minutes)..."
-    )
-    result = subprocess.run(
-        ["npm", "install"], cwd=js_dir, capture_output=True, text=True
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"npm install failed in {js_dir}.\n{result.stderr}\n"
-            "Ensure node/npm are installed (see README), or run "
-            f"`npm install` manually in {js_dir}."
-        )
-
-
-def _render(
-    plot_data: dict, output_file: str, desired_format: str = "pdf", quiet: bool = False
-) -> None:
-    """Render precomputed plot data to a file via node (Svelte SSR + Puppeteer).
-
-    Layout is format-specific and applied here: pdf prints on an oversized
-    A3 canvas; svg/html use the Dashboard's natural layout (same as the
-    web app).
-    """
-    if desired_format not in FORMATS:
-        raise ValueError(
-            f"desired_format must be one of {FORMATS}; got {desired_format!r}"
-        )
-
-    props = dict(plot_data, marginInner=160, marginDiamond=40)
-    if desired_format == "pdf":
-        pdf_width = 4200
-        pdf_height = 2970
-        props.update(
-            width=pdf_width,
-            height=pdf_height,
-            DashboardWidth=pdf_width,
-            DashboardHeight=pdf_height,
-        )
-
-    js_file_path = str(resources.files('py_allotax').joinpath('render.js'))
-    js_dir = os.path.dirname(js_file_path)
-    _ensure_node_modules(js_dir)
-
-    # The render script reads the precomputed props from stdin
-    result = subprocess.run(
-        ["node", js_file_path, os.path.abspath(output_file), desired_format],
-        input=json.dumps(props, allow_nan=False),
-        capture_output=True,
-        text=True,
-        cwd=js_dir,
-    )
-
-    if result.returncode != 0:
-        raise RuntimeError(f"Error in Graph Generation: {result.stderr}")
-    if not quiet:
-        print(f"{desired_format.upper()} saved to {output_file}")
-
-
-def _js_versions() -> tuple:
-    """Versions of allotaxonometer-ui and svelte from the shipped package.json,
-    so the CDN-mounted interactive figure matches the SSR render exactly."""
-    pkg = json.loads(
-        resources.files('py_allotax').joinpath('package.json').read_text()
-    )
-    deps = pkg["dependencies"]
-    return deps["allotaxonometer-ui"].lstrip("^~"), deps["svelte"].lstrip("^~")
-
-
 class _InteractiveView:
     """Interactive view of a figure: an iframe mounting the client-side
     Dashboard (hover tooltips, same component as the web app) from esm.sh.
@@ -161,7 +78,8 @@ class _InteractiveView:
         self.plot_data = plot_data
 
     def _page(self) -> str:
-        ui_version, svelte_version = _js_versions()
+        versions = js_versions()
+        ui_version, svelte_version = versions["allotaxonometer-ui"], versions["svelte"]
         # Escape "<" so data containing "</script>" cannot end the script tag.
         props_json = json.dumps(self.plot_data).replace("<", "\\u003c")
         return f"""<!DOCTYPE html>
@@ -211,22 +129,10 @@ class AllotaxFigure:
         )
 
     def _repr_svg_(self):
-        """Static inline display, rendered lazily via node and cached.
-
-        The root svg gets a viewBox and width=100% so it scales to the
-        notebook output pane instead of overflowing at its fixed pixel size.
-        """
+        """Static inline display, scaled to fit the notebook's output pane."""
         if self._svg is None:
-            with tempfile.TemporaryDirectory() as temp_dir:
-                temp_svg = os.path.join(temp_dir, "figure.svg")
-                _render(self.plot_data, temp_svg, "svg", quiet=True)
-                with open(temp_svg, "r") as f:
-                    self._svg = f.read()
-        match = re.match(r'(<svg[^>]*?) width="([\d.]+)" height="([\d.]+)"', self._svg)
-        if match and "viewBox" not in match.group(1):
-            head = f'{match.group(1)} viewBox="0 0 {match.group(2)} {match.group(3)}" width="100%"'
-            return head + self._svg[match.end():]
-        return self._svg
+            self._svg = to_svg(self.plot_data)
+        return self._svg.replace("<svg ", '<svg style="width: 100%; height: auto" ', 1)
 
     def interactive(self) -> _InteractiveView:
         """Interactive Dashboard view (hover tooltips), loaded from esm.sh.
@@ -242,7 +148,18 @@ class AllotaxFigure:
         if desired_format is None:
             extension = os.path.splitext(path)[1].lstrip(".").lower()
             desired_format = extension if extension in FORMATS else "pdf"
-        _render(self.plot_data, path, desired_format)
+
+        if desired_format == "pdf":
+            Path(path).write_bytes(to_pdf(self.plot_data))
+        elif desired_format == "svg":
+            Path(path).write_text(to_svg(self.plot_data), encoding="utf-8")
+        elif desired_format == "html":
+            Path(path).write_text(to_html(self.plot_data), encoding="utf-8")
+        else:
+            raise ValueError(
+                f"desired_format must be one of {FORMATS}; got {desired_format!r}"
+            )
+        print(f"{desired_format.upper()} saved to {path}")
 
 
 def allotaxonograph(
