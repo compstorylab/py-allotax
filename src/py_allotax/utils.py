@@ -1,14 +1,9 @@
-"""Data coercion and RTD computation helpers."""
+"""Data coercion helpers."""
 
 import json
 import os
 
 import pandas as pd
-
-
-def parse_alpha(alpha) -> float:
-    """Parse an alpha argument ("0.17", "Infinity", 0.17, float("inf")) to float."""
-    return float(alpha)
 
 
 def as_system(data) -> dict:
@@ -32,37 +27,24 @@ def as_system(data) -> dict:
                 f"Invalid JSON structure in {data}. File should be "
                 "a .json wherein the data is a list of dictionaries."
             )
-    if isinstance(data, pd.DataFrame):
-        missing = {"types", "counts"} - set(data.columns)
-        if missing:
-            raise ValueError(
-                f"DataFrame is missing required column(s): {sorted(missing)}"
-            )
-        return {
-            "types": data["types"].astype(str).tolist(),
-            "counts": data["counts"].astype(float).tolist(),
-        }
-    if isinstance(data, dict):
-        if not {"types", "counts"} <= data.keys():
-            raise ValueError("dict input must have 'types' and 'counts' keys")
-        return {
-            "types": [str(t) for t in data["types"]],
-            "counts": [float(c) for c in data["counts"]],
-        }
-    if isinstance(data, list):
-        try:
-            return {
-                "types": [str(r["types"]) for r in data],
-                "counts": [float(r["counts"]) for r in data],
-            }
-        except (TypeError, KeyError):
-            raise ValueError(
-                "list input must contain records (dicts) with 'types' and 'counts' keys"
-            )
-    raise TypeError(
-        "data must be a path to a .json file, a pandas DataFrame, a list of "
-        f"records, or a dict with 'types' and 'counts'; got {type(data).__name__}"
-    )
+    try:
+        df = pd.DataFrame(data)
+    except ValueError as error:
+        raise ValueError(
+            "data must be a path to a .json file, a pandas DataFrame, a list of "
+            "records, or a dict with 'types' and 'counts'"
+        ) from error
+    missing = {"types", "counts"} - set(df.columns)
+    if missing:
+        raise ValueError(f"data is missing required column(s): {sorted(missing)}")
+    # DataFrames may hold NaN types (read_csv parses words like "null" as NaN),
+    # but in records a null means a key is missing.
+    if not isinstance(data, pd.DataFrame) and df[["types", "counts"]].isna().any(axis=None):
+        raise ValueError("every record needs both 'types' and 'counts'")
+    return {
+        "types": [str(t) for t in df["types"]],
+        "counts": df["counts"].astype(float).tolist(),
+    }
 
 
 # For RTD data without a plot, call the Rust bindings directly:

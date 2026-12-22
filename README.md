@@ -48,7 +48,7 @@ From a local (your computer) coding environment:
 
 
 > Note:
-> We use `puppeteer.js` under the hood. On your first plot render, the package runs `npm install` once (which also downloads a compatible Chrome) — this can take a few minutes. RTD-only usage (calling `allotax` directly) never needs this step.
+> We use `puppeteer.js` under the hood. On your first plot render, the package runs `npm install` once (which also downloads a compatible headless Chrome, about 180 MB) — this can take a few minutes. RTD-only usage (calling `allotax` directly) never needs this step.
 
 ## Usage instructions
 
@@ -212,17 +212,15 @@ I work in a high performance computing (HPC) environment (e.g., UVM's VACC) and 
         ```
     1. Get the chromium executable location and copy its output (paste this path somewhere retrievable):
         ```
-        node -e "console.log(require('puppeteer').executablePath())"
+        node -e "console.log(require('puppeteer').executablePath({headless: 'shell'}))"
         ```
     1. Next steps need to be done carefully with your paths. This will copy the chromium files from its location into your py_allotax env location. The first path is the chromium location, and the second path is your py_allotax library location in your env:
-        1. ```scp -r $HOME/.cache/puppeteer/chrome $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome```
         1. ```scp -r $HOME/.cache/puppeteer/chrome-headless-shell $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome```
-        1. ```chmod +x $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome/linux-138.0.7204.49/chrome-linux64/chrome```
         1. ```chmod +x $HOME/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome-headless-shell/linux-138.0.7204.49/chrome-headless-shell-linux64/chrome-headless-shell```
 
     1. In your own script or python notebook, set this variable (replace with the location your copied the chromium location to within your py_allotax env)
         ```
-        os.environ["PUPPETEER_EXECUTABLE_PATH"] = "~/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome/linux-138.0.7204.49/chrome-linux64/chrome"
+        os.environ["PUPPETEER_EXECUTABLE_PATH"] = "~/miniconda3/envs/pyallotax/lib/python3.13/site-packages/py_allotax/chrome/chrome-headless-shell/linux-138.0.7204.49/chrome-headless-shell-linux64/chrome-headless-shell"
         ```
 
     </details>

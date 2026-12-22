@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { createRequire } from 'module';
+import { json } from 'node:stream/consumers';
 import puppeteer from 'puppeteer';
 import { Dashboard } from 'allotaxonometer-ui/ssr';
 import { render } from 'svelte/server';
@@ -32,23 +33,17 @@ function renderDashboard(props) {
 (async () => {
   try {
     // Parse command line arguments
-    const propsFilePath = process.argv[2];
-    const outputPath = process.argv[3];
-    const desiredFormat = process.argv[4] || 'pdf';
+    const outputPath = process.argv[2];
+    const desiredFormat = process.argv[3] || 'pdf';
 
-    if (!propsFilePath || !outputPath) {
-      console.error('Usage: node render.js <props_json_file> <output_file> [pdf|svg|html]');
-      process.exit(1);
-    }
-
-    if (!fs.existsSync(propsFilePath)) {
-      console.error(`File not found: ${propsFilePath}`);
+    if (!outputPath) {
+      console.error('Usage: node render.js <output_file> [pdf|svg|html] < props.json');
       process.exit(1);
     }
 
     // All computation happens in Python (allotax Rust bindings); this script
-    // only renders the precomputed props to HTML/SVG/PDF.
-    const props = JSON.parse(fs.readFileSync(propsFilePath, 'utf8'));
+    // only renders the precomputed props (JSON on stdin) to HTML/SVG/PDF.
+    const props = await json(process.stdin);
 
     // JSON cannot carry Infinity, so Python sends it as a string.
     if (props.alpha === 'Infinity') {
@@ -68,7 +63,7 @@ function renderDashboard(props) {
     console.log('Launching browser...');
 
     const browser = await puppeteer.launch({
-      headless: true,
+      headless: 'shell',
       args: ['--no-sandbox', '--disable-setuid-sandbox']
     });
 

@@ -1,7 +1,7 @@
 """Tests to ensure proper development of py-allotax."""
 
 import os
-from pathlib import Path
+import shutil
 
 import pytest
 from py_allotax import allotaxonograph
@@ -28,15 +28,10 @@ def test_generation_format_from_extension(suffix, tmp_path):
         content = out.read_text()
         assert content.lstrip().startswith("<svg")
 
-    # save to double check rendering
-    allotaxonograph(
-        DATA_1,
-        DATA_2,
-        "0.17",
-        "Baby boy names 1895",
-        "Baby boy names 1968",
-        output_file="tests/test_pdf.pdf"
-    )
+    if suffix == ".pdf":
+        # keep a copy to double check rendering by eye
+        for ext in (".pdf", ".html"):
+            shutil.copy(out.with_suffix(ext), f"tests/test_pdf{ext}")
 
 
 def test_generation_explicit_format(tmp_path):

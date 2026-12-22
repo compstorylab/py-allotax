@@ -71,3 +71,25 @@ def test_rtd_infinity_alpha():
     )
     assert result["normalization"] > 0
     assert len(result["wordshift"]) == 5
+
+
+@pytest.mark.parametrize("data", [
+    [{"types": "a", "counts": 3}, {"types": "b", "counts": 1}],
+    {"types": ["a", "b"], "counts": [3, 1]},
+    pd.DataFrame({"types": ["a", "b"], "counts": [3, 1]}),
+], ids=["records", "columnar", "dataframe"])
+def test_as_system_accepts(data):
+    assert as_system(data) == {"types": ["a", "b"], "counts": [3.0, 1.0]}
+
+
+@pytest.mark.parametrize("data", [
+    [{"types": "a", "counts": 3}, {"types": "b"}],
+    [{"types": "a", "counts": 3}, {"counts": 1}],
+    [{"word": "a", "counts": 3}],
+    {"types": ["a"]},
+    pd.DataFrame({"types": ["a"]}),
+    5,
+], ids=["no-counts", "no-types", "wrong-key", "columnar", "dataframe", "scalar"])
+def test_as_system_rejects(data):
+    with pytest.raises(ValueError):
+        as_system(data)

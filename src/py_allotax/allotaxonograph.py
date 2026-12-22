@@ -27,7 +27,7 @@ from importlib import resources
 
 import allotax
 
-from py_allotax.utils import as_system, parse_alpha
+from py_allotax.utils import as_system
 
 # Number of wordshift entries shown on the plot.
 WORDSHIFT_TOP_N = 30
@@ -44,7 +44,7 @@ def _compute_plot_data(data1, data2, alpha, title1: str = "", title2: str = "") 
     """
     system1 = as_system(data1)
     system2 = as_system(data2)
-    alpha_value = parse_alpha(alpha)
+    alpha_value = float(alpha)
 
     result = allotax.compute_allotax(
         system1, system2, alpha_value, wordshift_limit=WORDSHIFT_TOP_N
@@ -71,7 +71,7 @@ def _ensure_node_modules(js_dir: str) -> None:
     """Install the JS render dependencies on first use.
 
     The wheel ships only package.json + render.js; `npm install` runs once
-    here (which also lets puppeteer download its Chrome properly).
+    here (which also lets puppeteer download its headless Chrome).
 
     npm writes node_modules/.package-lock.json only once an install finishes,
     so checking for it lets an interrupted install be retried.
@@ -80,7 +80,7 @@ def _ensure_node_modules(js_dir: str) -> None:
         return
     print(
         "First render: installing JS dependencies with npm "
-        "(downloads Chrome for puppeteer; this can take a few minutes)..."
+        "(downloads a headless Chrome; this can take a few minutes)..."
     )
     result = subprocess.run(
         ["npm", "install"], cwd=js_dir, capture_output=True, text=True
@@ -118,38 +118,23 @@ def _render(
             DashboardHeight=pdf_height,
         )
 
-    # Write the precomputed props to a temporary file for the render script
-    temp_file_path = tempfile.mktemp(suffix=".json")
-    with open(temp_file_path, "w") as file:
-        json.dump(props, file, allow_nan=False)
+    js_file_path = str(resources.files('py_allotax').joinpath('render.js'))
+    js_dir = os.path.dirname(js_file_path)
+    _ensure_node_modules(js_dir)
 
-    js_file_path = resources.files('py_allotax').joinpath('render.js')
-    _ensure_node_modules(os.path.dirname(str(js_file_path)))
+    # The render script reads the precomputed props from stdin
+    result = subprocess.run(
+        ["node", js_file_path, os.path.abspath(output_file), desired_format],
+        input=json.dumps(props, allow_nan=False),
+        capture_output=True,
+        text=True,
+        cwd=js_dir,
+    )
 
-    command = [
-        "node",
-        str(js_file_path),
-        os.path.abspath(temp_file_path),
-        os.path.abspath(output_file),
-        desired_format,
-    ]
-
-    # Run the JS file and capture the output
-    result = subprocess.run(command, capture_output=True, text=True, cwd=os.path.dirname(js_file_path))
-
-    # Clean up temp file
-    try:
-        os.unlink(temp_file_path)
-    except OSError:
-        pass
-
-    if result.returncode == 0:
-        if not quiet:
-            print(f"{desired_format.upper()} saved to {output_file}")
-    else:
-        print(f"STDOUT: {result.stdout}")
-        print(f"STDERR: {result.stderr}")
-        raise Exception(f"Error in Graph Generation: {result.stderr}")
+    if result.returncode != 0:
+        raise RuntimeError(f"Error in Graph Generation: {result.stderr}")
+    if not quiet:
+        print(f"{desired_format.upper()} saved to {output_file}")
 
 
 def _js_versions() -> tuple:
@@ -232,16 +217,11 @@ class AllotaxFigure:
         notebook output pane instead of overflowing at its fixed pixel size.
         """
         if self._svg is None:
-            temp_svg = tempfile.mktemp(suffix=".svg")
-            try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                temp_svg = os.path.join(temp_dir, "figure.svg")
                 _render(self.plot_data, temp_svg, "svg", quiet=True)
                 with open(temp_svg, "r") as f:
                     self._svg = f.read()
-            finally:
-                try:
-                    os.unlink(temp_svg)
-                except OSError:
-                    pass
         match = re.match(r'(<svg[^>]*?) width="([\d.]+)" height="([\d.]+)"', self._svg)
         if match and "viewBox" not in match.group(1):
             head = f'{match.group(1)} viewBox="0 0 {match.group(2)} {match.group(3)}" width="100%"'
@@ -296,15 +276,10 @@ def allotaxonograph(
         desired_format: "pdf", "svg", or "html"; default inferred from
             output_file extension (falling back to "pdf")
     """
-    plot_data = _compute_plot_data(data1, data2, alpha, title1, title2)
-
+    figure = AllotaxFigure(_compute_plot_data(data1, data2, alpha, title1, title2))
     if output_file is None:
-        return AllotaxFigure(plot_data)
-
-    if desired_format is None:
-        extension = os.path.splitext(output_file)[1].lstrip(".").lower()
-        desired_format = extension if extension in FORMATS else "pdf"
-    _render(plot_data, output_file, desired_format)
+        return figure
+    figure.save(output_file, desired_format)
 
 
 def generate_svg(
