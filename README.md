@@ -10,7 +10,7 @@
 
 The `py-allotax` implements a python interface to the `allotaxonometer-ui` library. This tool provides a way for users to input data and arguments and receive back a saved plot! The tool is designed to be used in a command line or in a python notebook in a few lines of code (see usage instructions at the bottom).
 
-Everything runs inside Python: the computation uses [allotax](https://pypi.org/project/allotax/), the Rust core shared with the allotaxonometer web app, and the chart code from the web app is bundled with the package. There is no need to install `node`, `npm` or a browser.
+Everything runs inside Python: the computation uses [allotax](https://pypi.org/project/allotax/), the Rust core shared with the allotaxonometer web app, and the chart code from the web app is bundled with the package.
 
 
 <div style="clear: both;"></div>
@@ -140,7 +140,7 @@ Then run the tests, look at `tests/test_pdf.pdf`, and commit the new bundle.
 ## Frequent questions or issues
 
 How much data can I run in this tool?
-- The py-allotax supports approximately 2 GB of data, but the time to create plots has varied by user. We recommend checking the size of your data files, and if plot generation time is underwhelming, cut rows starting at $n>10$.
+- The py-allotax supports approximately 2 GB of data, but the time to create plots varies by user. We recommend checking the size of your data files, and if plot generation time is underwhelming, cut rows starting at $n>10$.
 
 I'm getting an error saying "Maximum call stack size exceeded":
 - This error means your data is too big for this tool. We recommend subsetting your data by counts > 10. You can do this in a pandas dataframe with this example:
@@ -152,7 +152,7 @@ Will any data format work?
 - Each system needs `types` and `counts`. You can pass a `.json` file (list of records), a pandas DataFrame, a list of records, or a columnar dict — no file conversion needed (e.g., `pd.read_csv(...)` output works directly).
 
 Can I use it on a high performance computing (HPC) cluster or Google Colab?
-- Yes, `pip install py-allotax` should be all you need. For Colab, [open the example notebook](https://colab.research.google.com/github/compstorylab/py-allotax/blob/master/colab_example.ipynb) and run its cells.
+- Yes, `pip3 install py-allotax` should be all you need. For Colab, [open the example notebook](https://colab.research.google.com/github/compstorylab/py-allotax/blob/master/colab_example.ipynb) and run its cells.
 
 
 Where do I find the output?
