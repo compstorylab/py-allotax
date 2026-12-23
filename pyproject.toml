@@ -1,31 +1,26 @@
 [project]
 name = "py-allotax"
-version = "1.0.8"
+version = "2.0.0"
 description = "Python implementation of allotaxonometer to produce static graphs."
 authors = [
     {name = "Computational StoryLab", email = "jonathanstonge7@gmail.com"},
 ]
-dependencies = ["pandas>=2.2.1"]
+dependencies = ["pandas>=2.2.1", "allotax>=0.3.2", "mini-racer>=0.14.1", "typst>=0.15.2"]
 requires-python = ">=3.11"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+py-allotax = "py_allotax.allotaxonograph:main"
 
 [build-system]
-requires = ["pdm-backend"]
-build-backend = "pdm.backend"
+requires = ["uv_build>=0.8.2,<0.9.0"]
+build-backend = "uv_build"
 
-
-[tool.pdm]
-distribution = true
-
-# Benchmark-specific settings
-[tool.pytest-benchmark]
-
-[tool.pdm.scripts]
-test = "pytest -m 'not benchmark'"
-benchmark = "pytest tests/test_benchmark.py --benchmark-only --benchmark-verbose --benchmark-json=.benchmarks/latest.json"
-benchmark-save = {shell = "pdm run benchmark && python scripts/save_benchmark_summary.py"}
-benchmark-history = "python scripts/save_benchmark_summary.py history"
+[tool.pytest.ini_options]
+# Benchmarks are slow, so they only run with `uv run pytest -m benchmark`.
+addopts = "-m 'not benchmark'"
 
 [dependency-groups]
 dev = [
